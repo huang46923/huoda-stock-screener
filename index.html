@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>達人選股系統 — 三輪選秀・兩兩比較・5檔等成本持股</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 頂部全域導覽與大盤狀態列 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="brand-home" title="回到選股機首頁">
+          <span class="brand-mark">達</span>
+          <div class="brand-text">
+            <div class="brand-title">達人選股系統</div>
+            <div class="brand-sub">比較原則決策平台 · 三輪選秀選股機</div>
+          </div>
+        </div>
+
+        <nav class="main-nav" id="main-nav" aria-label="主要功能模組">
+          <button class="nav-btn active" data-tab="screener">
+            <span class="nav-step">1</span>三輪選秀・選股機
+          </button>
+          <button class="nav-btn" data-tab="detail">
+            <span class="nav-step">2</span>個股深度體檢
+          </button>
+          <button class="nav-btn" data-tab="pairwise">
+            <span class="nav-step">3</span>兩兩比較競技場
+          </button>
+          <button class="nav-btn" data-tab="portfolio">
+            <span class="nav-step">4</span>5檔等成本持股
+            <span class="nav-alert-dot" id="nav-portfolio-alert" hidden></span>
+          </button>
+          <button class="nav-btn" data-tab="rules">
+            <span class="nav-step">5</span>系統紀律與資料
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="decision-pill" id="decision-meta" title="財報遵守法定截止日規則：Q1=5/16, Q2=8/15, Q3=11/15, 年報=4/1">
+          <span class="pill-label">決策月</span>
+          <span class="pill-val">2026-11 營收</span>
+        </div>
+
+        <button class="macd-gate-btn bull" id="macd-gate-btn" title="點擊檢視大盤月線 MACD-OSC 與模擬轉負整批出場">
+          <span class="macd-dot"></span>
+          <span class="macd-label">大盤月線 MACD</span>
+          <strong class="macd-val" id="macd-val-text">+213 多頭滿倉</strong>
+        </button>
+      </div>
+    </header>
+
+    <!-- 若觸發大盤月線 MACD 轉負模擬，顯示全域紅框警示橫幅 -->
+    <div id="bear-global-banner" class="bear-banner" hidden>
+      <div class="bear-banner-inner">
+        <strong>⚠ 大盤月線 MACD-OSC 由正轉負（模擬 2022-04 情境）</strong>
+        <span>系統唯一機械式規則觸發：建議整批出清持股並轉為現金觀望，靜待月線 MACD 翻正再重新進場。</span>
+        <button class="btn btn-sm btn-outline" id="btn-reset-bear-sim">關閉轉負模擬</button>
+      </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main id="main-content" class="main-content"></main>
+
+    <!-- 頁尾註記 -->
+    <footer class="app-footer">
+      <div>達人選股系統介面原型 · 遵循「三張營收圖（含月均價線）＞獲利指標＞近6月漲幅＞本益比對比成長率＞現金流量」評比順序</div>
+      <div>「我不預測未來，只賭現在。」· 台灣慣例紅漲綠跌 · 自動載入證交所／櫃買 OpenAPI、FinMind 與 Yahoo 真實公開資料</div>
+    </footer>
+  </div>
+
+  <!-- 大盤月線 MACD 彈窗 -->
+  <div id="macd-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>大盤月線 MACD-OSC 總開關（加權指數）</h3>
+          <p class="muted">全系統唯一的機械式整批出清規則：大盤月線 MACD-OSC 由正轉負時整批出場（2022-04 曾執行一次）。</p>
+        </div>
+        <button class="icon-close" id="close-macd-modal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="macd-controls">
+          <div class="macd-status-box" id="macd-modal-status"></div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-bear-sim" />
+            <span class="toggle-track"></span>
+            <span>模擬本月 MACD-OSC 由正轉負 (-65)</span>
+          </label>
+        </div>
+        <div class="chart-box">
+          <canvas id="taiex-macd-canvas"></canvas>
+        </div>
+        <div class="macd-footnote">
+          <strong>實戰補充（影片換股規則 #6）：</strong>大盤恐慌、全面回檔但月線 MACD 尚未轉負時，不因個股短期月線震盪隨意換股；唯有月線 MACD-OSC 正式翻負才整批撤出。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
