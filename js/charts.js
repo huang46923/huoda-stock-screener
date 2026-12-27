@@ -1,7 +1,7 @@
 // 達人選股系統 — HiDPI 互動財經圖表繪製引擎 (純 HTML5 Canvas，零外部 CDN 依賴)
 // 遵循台灣股市紅漲綠跌慣例：紅/珊瑚色為正向/上漲，翠綠色為負向/下跌
 
-const COLORS = {
+const DARK_COLORS = {
   bg: '#0e1523',
   grid: 'rgba(148, 163, 184, 0.12)',
   gridZero: 'rgba(148, 163, 184, 0.35)',
@@ -17,7 +17,36 @@ const COLORS = {
   blueBarHi: 'rgba(245, 158, 11, 0.72)',
   crosshair: 'rgba(226, 232, 240, 0.45)',
   textLight: '#e2e8f0',
+  tagBg: 'rgba(15, 23, 42, 0.90)',
+  tagBorder: 'rgba(148, 163, 184, 0.25)',
 };
+
+const LIGHT_COLORS = {
+  bg: '#ffffff',
+  grid: 'rgba(15, 23, 42, 0.08)',
+  gridZero: 'rgba(15, 23, 42, 0.28)',
+  axisText: '#475569',
+  red: '#dc2626',
+  redSoft: 'rgba(220, 38, 38, 0.42)',
+  green: '#16a34a',
+  greenSoft: 'rgba(22, 163, 74, 0.40)',
+  cyan: '#0284c7',
+  amber: '#d97706',
+  purple: '#7c3aed',
+  blueBar: 'rgba(2, 132, 199, 0.24)',
+  blueBarHi: 'rgba(217, 119, 6, 0.62)',
+  crosshair: 'rgba(15, 23, 42, 0.35)',
+  textLight: '#0f172a',
+  tagBg: 'rgba(255, 255, 255, 0.94)',
+  tagBorder: 'rgba(15, 23, 42, 0.16)',
+};
+
+const COLORS = new Proxy({}, {
+  get(_, prop) {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    return (isDark ? DARK_COLORS : LIGHT_COLORS)[prop];
+  },
+});
 
 function setupCanvas(canvas, heightPx = 230) {
   const parent = canvas.parentElement;
@@ -869,8 +898,11 @@ function drawRefTag(ctx, text, x, y, color, align = 'left') {
   ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
   const w = ctx.measureText(text).width + 10;
   const rx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.fillStyle = COLORS.tagBg;
   ctx.fillRect(rx, y - 11, w, 15);
+  ctx.strokeStyle = COLORS.tagBorder;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rx + 0.5, y - 10.5, w - 1, 14);
   ctx.fillStyle = color;
   ctx.textAlign = 'left';
   ctx.fillText(text, rx + 5, y);

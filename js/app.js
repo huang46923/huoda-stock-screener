@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
   portfolio: 'huoda_portfolio_v1',
   pairwiseVotes: 'huoda_pairwise_votes_v1',
   customDataset: 'huoda_custom_dataset_v1',
+  theme: 'huoda_theme_v1',
 };
 
 function loadJson(key, fallback) {
@@ -43,6 +44,7 @@ const top6Default = [...initialStocks]
 
 const state = {
   activeTab: 'screener',
+  theme: loadJson(STORAGE_KEYS.theme, 'light'),
   stocks: initialStocks,
   taiexMonthly: TAIEX_MONTHLY,
   dataMeta: {
@@ -298,6 +300,13 @@ function downloadJson(filename, obj) {
 }
 
 function updateTopbarChrome() {
+  // 套用淺色／深色主題
+  document.documentElement.dataset.theme = state.theme === 'dark' ? 'dark' : 'light';
+  const themeBtn = document.getElementById('theme-toggle-btn');
+  if (themeBtn) {
+    themeBtn.textContent = state.theme === 'dark' ? '☀️ 淺色' : '🌙 深色';
+  }
+
   // 導覽列 active 狀態
   document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
@@ -372,6 +381,14 @@ function render() {
 
 // === 全域事件初始化 ===
 document.getElementById('brand-home').addEventListener('click', () => actions.switchTab('screener'));
+document.getElementById('theme-toggle-btn')?.addEventListener('click', () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  saveJson(STORAGE_KEYS.theme, state.theme);
+  render();
+  if (!macdModal.hidden) {
+    drawTaiexMacdChart(document.getElementById('taiex-macd-canvas'), state.taiexMonthly, state.simulateBear);
+  }
+});
 document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
   btn.addEventListener('click', () => actions.switchTab(btn.dataset.tab));
 });

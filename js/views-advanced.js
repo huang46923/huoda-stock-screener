@@ -378,7 +378,7 @@ export function renderPortfolioView(container, state, actions) {
                   ${a.severity === 'hard' ? '<span class="badge badge-critical">建議比較原則換股</span>' : ''}
                 </div>
               `).join('') : `
-                <div style="margin-top:8px;font-size:12px;color:#86efac;">
+                <div style="margin-top:8px;font-size:12px;color:var(--down-text);">
                   ✓ 營收趨勢與月均價皆正常（3M累積YoY ${fmtSigned(m?.cum3Yoy)} · 單月MoM ${fmtSigned(m?.mom)}）→ 續抱
                 </div>
               `}
@@ -477,10 +477,10 @@ export function renderPortfolioView(container, state, actions) {
 export function renderRulesView(container, state, actions) {
   container.innerHTML = `
     <div class="quote-box">
-      <div style="font-size:16px;font-weight:800;margin-bottom:6px;color:#fef3c7;">
+      <div style="font-size:16px;font-weight:800;margin-bottom:6px;color:var(--text-quote-title);">
         「我們是大棒型選手：賭大的，勝率本來就不高，上下幅度大。沒有大魚就賭安全，有大魚賭大魚。我不預測未來，只賭現在。」
       </div>
-      <div style="font-size:13px;color:#cbd5e1;">
+      <div style="font-size:13px;color:var(--text-secondary);">
         評比順序：<strong>三張營收圖（含月均價線）＞ 獲利指標（營益率最重要）＞ 近 6 月股價漲幅 ＞ 本益比對比成長率 ＞ 現金流量</strong>。不看新聞、產業前景、籌碼、日 K 型態與未來 EPS 預估。
       </div>
     </div>
@@ -533,7 +533,7 @@ export function renderRulesView(container, state, actions) {
             <tr><td class="mono">2024～2026/01</td><td class="num mono">44</td><td class="num mono num-up" style="font-weight:800;">100%</td><td class="num mono">86%</td><td class="num mono">55%</td></tr>
           </tbody>
         </table>
-        <div style="font-size:12.5px;color:#cbd5e1;line-height:1.65;">
+        <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.65;">
           <strong>三層資料架構對接說明：</strong>
           本網頁選股機對應「第 0 層公開市場資料（鉅亨/Yahoo/FinMind/觀測站/官方 OpenAPI）→ <code>build_public.py</code> → 網頁 ← 爸爸兩兩比較模型」。內建 28 檔涵蓋 S/L/T 優等生與急單、過老、流動性不足等典型案例，您也可於下方匯入自己的 JSON 檔案即時切換真實全市場資料。
         </div>

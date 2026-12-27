@@ -42,7 +42,7 @@ function smartBarsHtml(sm) {
           </div>
         `).join('')}
       </div>
-      <span class="mono" style="font-size:11.5px;color:#cbd5e1;">${sm.total.toFixed(1)}</span>
+      <span class="mono" style="font-size:11.5px;color:var(--text-secondary);">${sm.total.toFixed(1)}</span>
     </div>
   `;
 }
@@ -249,8 +249,8 @@ export function renderScreenerView(container, state, actions) {
                 </td>
                 <td style="max-width:250px;">
                   ${topDeduction
-                    ? `<div style="font-size:11.5px;color:${topDeduction.level === 'critical' ? '#fca5a5' : '#fde68a'};">⚠ ${topDeduction.text.slice(0, 34)}${topDeduction.text.length > 34 ? '…' : ''}</div>`
-                    : `<div style="font-size:11.5px;color:#7dd3fc;">✓ ${topHighlight ? topHighlight.slice(0, 34) : '結構乾淨無重大扣分'}</div>`}
+                    ? `<div style="font-size:11.5px;color:${topDeduction.level === 'critical' ? 'var(--up-text)' : 'var(--amber-text)'};">⚠ ${topDeduction.text.slice(0, 34)}${topDeduction.text.length > 34 ? '…' : ''}</div>`
+                    : `<div style="font-size:11.5px;color:var(--accent-text);">✓ ${topHighlight ? topHighlight.slice(0, 34) : '結構乾淨無重大扣分'}</div>`}
                   <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
                     成交值 ${(s.avgTurnoverM / 100).toFixed(1)}億 · 扣分項 ${m.deductions.length}
                   </div>
@@ -342,7 +342,7 @@ export function renderDetailView(container, state, actions) {
           ${m.tripleRedCard ? '<span class="badge badge-critical">🚫 老＋高PE＋已大漲 不買</span>' : ''}
         </div>
         <div class="muted">${stock.market} · ${stock.industry} · 標籤：${stock.archetypeTag} · 日均成交值 <strong class="mono">${(stock.avgTurnoverM / 100).toFixed(2)} 億</strong></div>
-        <div style="font-size:12.5px;color:#cbd5e1;margin-top:2px;">備註脈絡：${stock.note}</div>
+        <div style="font-size:12.5px;color:var(--text-primary);margin-top:2px;">備註脈絡：${stock.note}</div>
       </div>
 
       <div class="detail-hero-right">
