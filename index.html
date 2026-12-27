@@ -103,6 +103,20 @@
     </div>
   </div>
 
+  <!-- 評分與扣分依據說明彈窗 -->
+  <div id="score-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" style="max-width:860px;max-height:86vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <div>
+          <h3>📐 評分計算方式與扣分依據總表</h3>
+          <p class="muted">規則與輕重順位嚴守《原話與紀錄摘要》五大順位；分數權重為依原話語氣所設計之量化排序參考。</p>
+        </div>
+        <button class="icon-close" id="close-score-modal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body" id="score-modal-body" style="overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
 
   <script type="module" src="js/app.js"></script>

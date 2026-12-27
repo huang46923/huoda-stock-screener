@@ -138,7 +138,8 @@ export function renderScreenerView(container, state, actions) {
       <button class="tpl-pill ${filters.template === 'WATCH' ? 'active' : ''}" data-tpl="WATCH">
         ★ 自選名單 <span class="tpl-count">${countWatch}</span>
       </button>
-      <div style="margin-left:auto;display:flex;gap:8px;">
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="btn-open-score-guide" title="查看滿分100扣分細項、原話依據與智慧4維公式">ⓘ 評分與扣分說明</button>
         <button class="btn btn-amber btn-sm" id="btn-send-top-pairwise">送前 6 名進兩兩比較 →</button>
       </div>
     </div>
@@ -279,6 +280,7 @@ export function renderScreenerView(container, state, actions) {
   container.querySelector('#f-redcard').addEventListener('change', e => actions.updateFilter({ excludeTripleRed: e.target.checked }));
   container.querySelector('#f-peg').addEventListener('change', e => actions.updateFilter({ onlyPeBelowGrowth: e.target.checked }));
 
+  container.querySelector('#btn-open-score-guide').addEventListener('click', () => actions.openScoreModal());
   container.querySelector('#btn-send-top-pairwise').addEventListener('click', () => {
     const topIds = filtered.slice(0, 6).map(s => s.id);
     if (topIds.length < 2) {

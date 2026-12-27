@@ -471,6 +471,70 @@ export function renderPortfolioView(container, state, actions) {
   });
 }
 
+export function getScoreGuideHtml() {
+  return `
+    <div style="padding:10px 12px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border);font-size:12.5px;margin-bottom:14px;line-height:1.65;">
+      <strong>扣分依據說明：</strong>
+      所有「篩選條件、紅線門檻與輕重順位」皆直接取自《原話與紀錄摘要》（整理自 6,581 則留言、52 支選股影片、259 筆交易紀錄），嚴守「<strong>營收趨勢＞月均價＞獲利指標（營益率）＞近 6 月漲幅＞本益比對比成長率＞現金流量</strong>」與「<strong>缺點是扣分，不是刪除</strong>」。
+      由於原系統第 3 輪是採看圖主觀相對比較（未公開固定公式），本系統將原話語氣（如「幾乎扣光」、「大扣分」、「扣分最多」、「不買」）量化為 <strong>100 分起扣的參考權重</strong>，方便初篩排序；最終入選前 5 名仍建議搭配「兩兩比較競技場」執行比較原則。
+    </div>
+
+    <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">一、綜合評分（0～100 分｜從 100 分起扣）</div>
+    <div style="overflow-x:auto;margin-bottom:16px;">
+      <table class="data-table" style="font-size:12px;">
+        <thead>
+          <tr>
+            <th>順位 / 類別</th>
+            <th>系統觸發條件</th>
+            <th class="num">扣分</th>
+            <th>原話依據（來自摘要與影片）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1. 營收主軸</strong></td><td>單月急單／集中認列／併購突兀（最新 YoY > 35% 但前月無成長，或備註含急單／併購）</td><td class="num mono num-up" style="font-weight:800;">-28</td><td>「營收突兀（集中出貨、急單、併購）大扣分」、「拿掉最新一個月仍有成長才不是急單」</td></tr>
+          <tr><td><strong>1. 營收主軸</strong></td><td>3 個月累積營收年增 &lt; 15%</td><td class="num mono num-up" style="font-weight:800;">-18</td><td>「3 個月累積營收年增率連續成長是選股核心指標」、「成長加速才是切入點」</td></tr>
+          <tr><td><strong>1. 營收主軸</strong></td><td>未創 48 個月高且單月月減 &lt; -5%</td><td class="num mono num-up" style="font-weight:800;">-16</td><td>「創新高後的月減可以忍，沒創高的月減不行」</td></tr>
+          <tr><td><strong>1. 營收主軸</strong></td><td>年增連續為正過久（強勢型 &gt; 12 月；其他 &gt; 18 月）</td><td class="num mono num-amber" style="font-weight:700;">-14</td><td>「強勢型超過 1 年滿老、穩定型 1 年半滿老；台灣公司加速極限約 1～2 年」</td></tr>
+          <tr><td><strong>1. 營收主軸</strong></td><td>短期強勢連續月增僅 1 個月</td><td class="num mono num-amber" style="font-weight:700;">-10</td><td>「連續月增只 1 個月太新鮮（等一個月），2～3 個月最好」</td></tr>
+          <tr><td><strong>1. 營收主軸</strong></td><td>趨勢偏老（強勢型 7～12 月；穩定型 13～18 月）</td><td class="num mono">-6</td><td>「穩定型超過 1 年偏老；強勢型超過半年偏老」</td></tr>
+          <tr><td><strong>1. 月均價</strong></td><td>月均價線下彎（月均價回落或連 2 月走低）</td><td class="num mono num-up" style="font-weight:800;">-18</td><td>「強勢型月均價線參考佔一半」、「強勢型賣出必須搭配月均價下彎」</td></tr>
+          <tr><td><strong>2. 獲利指標</strong></td><td>營益率連 2 季下滑（營收起但獲利沒跟上）</td><td class="num mono num-up" style="font-weight:800;">-22</td><td>「獲利指標中營益率最重要」、「營收起來但獲利沒跟上，扣分最多」</td></tr>
+          <tr><td><strong>2. 獲利指標</strong></td><td>營益率 &gt; 30%</td><td class="num mono">-4</td><td>「營益率 20% 以上公司僅約 10%，數值太高反而是缺點（上升空間小）」</td></tr>
+          <tr><td><strong>3. 近6月漲幅</strong></td><td>強勢型／一般近 6 月漲幅 &gt; 100%</td><td class="num mono num-amber" style="font-weight:700;">-14</td><td>「近 6 月漲幅：強勢型超過 100% 扣分」</td></tr>
+          <tr><td><strong>3. 近6月漲幅</strong></td><td>穩定型近 6 月漲幅 &gt; 50%</td><td class="num mono num-amber" style="font-weight:700;">-10</td><td>「近 6 月漲幅：穩定型超過 50% 扣分」</td></tr>
+          <tr><td><strong>4. 本益比</strong></td><td>近四季 EPS ≤ 0（無本益比）</td><td class="num mono num-amber" style="font-weight:700;">-15</td><td>缺乏獲利支撐，無法以本益比對比成長率</td></tr>
+          <tr><td><strong>4. 本益比</strong></td><td>本益比 &gt; 成長率參考上限（20% 給 20x、40%+ 上限 45x）</td><td class="num mono num-amber" style="font-weight:700;">-11</td><td>「本益比只拿來跟成長率相比：成長 20% 給 20 倍、40% 以上給 40 倍；大於成長率扣分」</td></tr>
+          <tr><td><strong>4. 本益比</strong></td><td>穩定型本益比 &gt; 30 倍</td><td class="num mono num-amber" style="font-weight:700;">-8</td><td>「穩定型本益比 30 以上幾乎沒有明顯賺過，賺錢的都 27 以下」</td></tr>
+          <tr><td><strong>5. 現金流</strong></td><td>近 4 季自由現金流 / 淨利 &lt; 50%</td><td class="num mono">-8</td><td>「自由現金流與淨利同步最理想」</td></tr>
+          <tr><td><strong>流動性紅線</strong></td><td>日均成交值 &lt; 1 億元</td><td class="num mono num-up" style="font-weight:800;">-25</td><td>「流動性：日均成交值低於 1 億不買」</td></tr>
+          <tr><td><strong>紀律紅牌</strong></td><td>「趨勢老＋高本益比＋近 6 月漲超 100%」三者齊聚</td><td class="num mono num-up" style="font-weight:800;">-15</td><td>「『老＋高本益比＋已漲一大段』三者都有就不買」</td></tr>
+          <tr><td><strong>規模提醒</strong></td><td>超大型權值股（日成交值 &gt; 200 億）</td><td class="num mono">-10</td><td>「大型股跟大盤連動高，勝率很低」</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rules-grid" style="gap:12px;">
+      <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:10px;padding:12px;">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px;">二、智慧選股 4 維度（每項 0～4 分，總分 16 分）</div>
+        <ul class="rule-list" style="font-size:12px;">
+          <li><strong>成長（紅）</strong>：3M 累積年增（≥50% 得 2 / ≥25% 得 1.5 / ≥10% 得 0.8）＋連續加速月數（≥3 月 +1.2）＋營收創新高（48M +0.8）。</li>
+          <li><strong>穩定（藍）</strong>：非急單突兀（1.5）＋營益率向上（1.3）＋近 4 季 FCF/淨利 ≥ 75%（1.2）。</li>
+          <li><strong>動能（橘）</strong>：收盤站上近 6 月月均價（1.6）＋月均價 1M 斜率（+1.2）＋3M 斜率（+1.2）。</li>
+          <li><strong>安全（紫）</strong>：本益比未超成長率（1.5）＋6M 漲幅 &lt; 50%（1.2）＋負債比 &lt; 55%（0.7）＋日成交值 ≥ 1 億（0.6）。</li>
+        </ul>
+      </div>
+      <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:10px;padding:12px;">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px;">三、兩兩比較競技場（Elo 評分）</div>
+        <ul class="rule-list" style="font-size:12px;">
+          <li>所有候選股起始皆為 <strong>1500 分</strong>，採標準 Elo 演算法（<code>K = 32</code>）。</li>
+          <li>您每完成一次看圖兩兩對決（<code>←</code> 勝 / <code>↓</code> 平 / <code>→</code> 勝），勝者加分、敗者扣分，即時換算個人心中的前 5 名排序。</li>
+          <li>此分數完全來自您的主觀比較原則，不額外受到系統扣分表干擾。</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
 // =========================================================================
 // 模組 5：系統紀律、歷史實證與 JSON 資料中心
 // =========================================================================
@@ -538,6 +602,17 @@ export function renderRulesView(container, state, actions) {
           本網頁選股機對應「第 0 層公開市場資料（鉅亨/Yahoo/FinMind/觀測站/官方 OpenAPI）→ <code>build_public.py</code> → 網頁 ← 爸爸兩兩比較模型」。內建 28 檔涵蓋 S/L/T 優等生與急單、過老、流動性不足等典型案例，您也可於下方匯入自己的 JSON 檔案即時切換真實全市場資料。
         </div>
       </div>
+    </div>
+
+    <!-- 評分計算方式與扣分依據總表 -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">📐 評分計算方式與扣分依據總表</div>
+          <p class="muted">所有評分條件與輕重順序皆對應原話摘要，透明公開每條扣分原因。</p>
+        </div>
+      </div>
+      ${getScoreGuideHtml()}
     </div>
 
     <!-- JSON 匯入 / 匯出資料中心 -->

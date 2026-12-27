@@ -3,7 +3,7 @@ import { createInitialDataset, DEFAULT_PORTFOLIO, TAIEX_MONTHLY } from './data.j
 import { computeStockMetrics } from './engine.js';
 import { drawTaiexMacdChart } from './charts.js';
 import { renderScreenerView, renderDetailView } from './views-core.js';
-import { renderPairwiseView, renderPortfolioView, renderRulesView } from './views-advanced.js';
+import { renderPairwiseView, renderPortfolioView, renderRulesView, getScoreGuideHtml } from './views-advanced.js';
 
 const STORAGE_KEYS = {
   watchlist: 'huoda_watchlist_v1',
@@ -286,6 +286,15 @@ const actions = {
     if (ok) showToast(`已重新載入真實台股資料（${state.stocks.length} 檔 · 更新 ${state.dataMeta.updatedAt}）`);
     else showToast('找不到 data/real_market_data.json，請先執行「更新真實台股資料.bat」');
   },
+  openScoreModal() {
+    const modal = document.getElementById('score-modal');
+    const body = document.getElementById('score-modal-body');
+    if (body && !body.dataset.loaded) {
+      body.innerHTML = getScoreGuideHtml();
+      body.dataset.loaded = '1';
+    }
+    if (modal) modal.hidden = false;
+  },
   toast: showToast,
 };
 
@@ -420,6 +429,15 @@ document.getElementById('toggle-bear-sim').addEventListener('change', e => {
 document.getElementById('btn-reset-bear-sim').addEventListener('click', () => {
   state.simulateBear = false;
   render();
+});
+
+// 評分說明彈窗關閉
+const scoreModal = document.getElementById('score-modal');
+document.getElementById('close-score-modal')?.addEventListener('click', () => {
+  if (scoreModal) scoreModal.hidden = true;
+});
+scoreModal?.addEventListener('click', e => {
+  if (e.target === scoreModal) scoreModal.hidden = true;
 });
 
 // 兩兩比較鍵盤快捷鍵（← / ↓ / →）
