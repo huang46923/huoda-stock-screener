@@ -9,12 +9,14 @@ import os
 import re
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_FILE = os.path.join(ROOT, "data", "real_market_data.json")
-MAX_STOCKS = int(os.environ.get("MAX_STOCKS", "45"))
-FINMIND_TOKEN = os.environ.get("FINMIND_TOKEN", "")
+FINMIND_TOKEN = os.environ.get("FINMIND_TOKEN", "").strip()
+DEFAULT_MAX = 160 if FINMIND_TOKEN else 60
+MAX_STOCKS = min(int(os.environ.get("MAX_STOCKS", str(DEFAULT_MAX))), 185 if FINMIND_TOKEN else 65)
 TZ_TW = timezone(timedelta(hours=8))
 
 
@@ -210,140 +212,176 @@ def main():
             seen_ids.add(mid)
             selected.append(by_id[mid])
 
-    dyn = [
+    # Tier 1: 高年增＋高累計年增＋流動性達標（涵蓋 S 穩定型、L 長期強勢型）
+    tier1_cap = min(MAX_STOCKS, max(len(selected) + 100, int(MAX_STOCKS * 0.72)))
+    tier1 = [
         u for u in universe
-        if u["id"] not in seen_ids and u["tradeValM"] >= 100 and u["yoy"] >= 25 and u["cumYoy"] >= 15 and u["revM"] >= 80
+        if u["id"] not in seen_ids and u["tradeValM"] >= 100 and u["yoy"] >= 20 and u["cumYoy"] >= 10 and u["revM"] >= 60
     ]
-    dyn.sort(key=lambda u: min(u["yoy"], 250) * 0.55 + min(u["cumYoy"], 200) * 0.45 + max(0, u["mom"]) * 0.3, reverse=True)
-    for cand in dyn:
+    tier1.sort(key=lambda u: min(u["yoy"], 250) * 0.55 + min(u["cumYoy"], 200) * 0.45 + max(0, u["mom"]) * 0.3, reverse=True)
+    for cand in tier1:
+        if len(selected) >= tier1_cap:
+            break
+        seen_ids.add(cand["id"])
+        selected.append(cand)
+
+    # Tier 2: 月增轉強剛起跑之流動性標的（涵蓋 T 短期強勢型轉折股）
+    tier2 = [
+        u for u in universe
+        if u["id"] not in seen_ids and u["tradeValM"] >= 100 and u["mom"] >= 10 and u["yoy"] >= 0 and u["revM"] >= 60
+    ]
+    tier2.sort(key=lambda u: min(u["mom"], 120) * 0.65 + min(max(0, u["yoy"]), 150) * 0.35, reverse=True)
+    for cand in tier2:
         if len(selected) >= MAX_STOCKS:
             break
         seen_ids.add(cand["id"])
         selected.append(cand)
 
-    print(f"[3/5] Deep-fetching {len(selected)} stocks...")
+    # Tier 3: 若仍未滿 MAX_STOCKS，補入高流動性成長股
+    if len(selected) < MAX_STOCKS:
+        tier3 = [u for u in universe if u["id"] not in seen_ids and u["tradeValM"] >= 80 and u["revM"] >= 50]
+        tier3.sort(key=lambda u: min(u["yoy"], 200) * 0.5 + min(u["mom"], 100) * 0.3 + min(u["tradeValM"] / 100.0, 50) * 0.2, reverse=True)
+        for cand in tier3:
+            if len(selected) >= MAX_STOCKS:
+                break
+            seen_ids.add(cand["id"])
+            selected.append(cand)
+
+    print(f"[3/5] Deep-fetching {len(selected)} stocks (token={'YES' if FINMIND_TOKEN else 'NO'}, workers=3)...")
     start_rev = (today - timedelta(days=50 * 31)).strftime("%Y-%m-01")
     start_fin = (today - timedelta(days=365 * 3 + 180)).strftime("%Y-%m-01")
     tok = f"&token={FINMIND_TOKEN}" if FINMIND_TOKEN else ""
 
-    real_stocks = []
-    for idx, u in enumerate(selected, 1):
+    def fetch_one(u):
         sid = u["id"]
         suffix = ".TW" if u["market"] == "上市" else ".TWO"
-        if idx % 10 == 1 or idx == len(selected):
-            print(f"  -> [{idx}/{len(selected)}] {sid} {u['name']}")
-        try:
-            fm_rev = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={sid}&start_date={start_rev}{tok}")
-            rev_by_ym = {}
-            for row in fm_rev.get("data", []):
-                ym = f"{int(row['revenue_year']):04d}-{int(row['revenue_month']):02d}"
-                rev_by_ym[ym] = round(float(row["revenue"]) / 1e6, 1)
-            rev_by_ym[u["ym"]] = u["revM"]
+        fm_rev = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={sid}&start_date={start_rev}{tok}")
+        rev_by_ym = {}
+        for row in fm_rev.get("data", []):
+            ym = f"{int(row['revenue_year']):04d}-{int(row['revenue_month']):02d}"
+            rev_by_ym[ym] = round(float(row["revenue"]) / 1e6, 1)
+        rev_by_ym[u["ym"]] = u["revM"]
 
-            y_res = fetch_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{sid}{suffix}?interval=1mo&range=5y")
-            cr = y_res["chart"]["result"][0]
-            qobj = cr["indicators"]["quote"][0]
-            price_by_ym = {}
-            for i, t in enumerate(cr["timestamp"]):
-                c = qobj["close"][i]
-                if c is None:
-                    continue
-                o = qobj["open"][i] if qobj["open"][i] is not None else c
-                h = qobj["high"][i] if qobj["high"][i] is not None else c
-                l = qobj["low"][i] if qobj["low"][i] is not None else c
-                ym = datetime.fromtimestamp(t, tz=TZ_TW).strftime("%Y-%m")
-                price_by_ym[ym] = {
-                    "avg": round((o + h + l + c) / 4.0, 1),
-                    "high": round(h, 1),
-                    "low": round(l, 1),
-                }
-
-            yms = sorted(rev_by_ym.keys())[-48:]
-            if len(yms) < 24:
+        y_res = fetch_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{sid}{suffix}?interval=1mo&range=5y")
+        cr = y_res["chart"]["result"][0]
+        qobj = cr["indicators"]["quote"][0]
+        price_by_ym = {}
+        for i, t in enumerate(cr["timestamp"]):
+            c = qobj["close"][i]
+            if c is None:
                 continue
-            monthly = []
-            last_p = u["close"]
-            for ym in yms:
-                p = price_by_ym.get(ym)
-                if p:
-                    last_p = p["avg"]
-                    monthly.append({"ym": ym, "rev": rev_by_ym[ym], "priceAvg": p["avg"], "priceHigh": p["high"], "priceLow": p["low"]})
-                else:
-                    monthly.append({"ym": ym, "rev": rev_by_ym[ym], "priceAvg": last_p, "priceHigh": round(last_p * 1.04, 1), "priceLow": round(last_p * 0.96, 1)})
+            o = qobj["open"][i] if qobj["open"][i] is not None else c
+            h = qobj["high"][i] if qobj["high"][i] is not None else c
+            l = qobj["low"][i] if qobj["low"][i] is not None else c
+            ym = datetime.fromtimestamp(t, tz=TZ_TW).strftime("%Y-%m")
+            price_by_ym[ym] = {
+                "avg": round((o + h + l + c) / 4.0, 1),
+                "high": round(h, 1),
+                "low": round(l, 1),
+            }
 
-            fm_fs = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={sid}&start_date={start_fin}{tok}")
-            fm_cf = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockCashFlowsStatement&data_id={sid}&start_date={start_fin}{tok}")
+        yms = sorted(rev_by_ym.keys())[-48:]
+        if len(yms) < 24:
+            return None
+        monthly = []
+        last_p = u["close"]
+        for ym in yms:
+            p = price_by_ym.get(ym)
+            if p:
+                last_p = p["avg"]
+                monthly.append({"ym": ym, "rev": rev_by_ym[ym], "priceAvg": p["avg"], "priceHigh": p["high"], "priceLow": p["low"]})
+            else:
+                monthly.append({"ym": ym, "rev": rev_by_ym[ym], "priceAvg": last_p, "priceHigh": round(last_p * 1.04, 1), "priceLow": round(last_p * 0.96, 1)})
 
-            q_map, cf_map = {}, {}
-            for row in fm_fs.get("data", []):
-                m = re.match(r"^(\d{4})-(\d{2})", str(row.get("date", "")))
-                if not m:
-                    continue
-                yy, mm = int(m.group(1)), int(m.group(2))
-                qq = math.ceil(mm / 3)
-                if not is_quarter_available(today, yy, qq):
-                    continue
-                q_map.setdefault(f"{yy}Q{qq}", {})[row["type"]] = float(row["value"])
+        fm_fs = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={sid}&start_date={start_fin}{tok}")
+        fm_cf = fetch_json(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockCashFlowsStatement&data_id={sid}&start_date={start_fin}{tok}")
 
-            for row in fm_cf.get("data", []):
-                m = re.match(r"^(\d{4})-(\d{2})", str(row.get("date", "")))
-                if not m:
-                    continue
-                yy, mm = int(m.group(1)), int(m.group(2))
-                qq = math.ceil(mm / 3)
-                if not is_quarter_available(today, yy, qq):
-                    continue
-                cf_map.setdefault(f"{yy}Q{qq}", {})[row["type"]] = float(row["value"])
-
-            q_keys = sorted(q_map.keys())[-12:]
-            if len(q_keys) < 4:
+        q_map, cf_map = {}, {}
+        for row in fm_fs.get("data", []):
+            m = re.match(r"^(\d{4})-(\d{2})", str(row.get("date", "")))
+            if not m:
                 continue
+            yy, mm = int(m.group(1)), int(m.group(2))
+            qq = math.ceil(mm / 3)
+            if not is_quarter_available(today, yy, qq):
+                continue
+            q_map.setdefault(f"{yy}Q{qq}", {})[row["type"]] = float(row["value"])
 
-            quarterly = []
-            year_eps = {}
-            for qk in q_keys:
-                fs = q_map[qk]
-                cf = cf_map.get(qk, {})
-                rev_q = fs.get("Revenue", 0.0)
-                gp = fs.get("GrossProfit", 0.0)
-                op = fs.get("OperatingIncome", 0.0)
-                ni = fs.get("IncomeAfterTaxes", fs.get("TotalConsolidatedProfitForThePeriod", 0.0))
-                eps = fs.get("EPS", 0.0)
-                fcf = cf.get("CashFlowsFromOperatingActivities", 0.0) + cf.get("PropertyAndPlantAndEquipment", 0.0)
-                gpm = round((gp / rev_q) * 100, 1) if rev_q > 0 else 0.0
-                opm = round((op / rev_q) * 100, 1) if rev_q > 0 else 0.0
-                npm = round((ni / rev_q) * 100, 1) if rev_q > 0 else 0.0
-                quarterly.append({
-                    "quarter": qk, "gpm": gpm, "opm": opm, "npm": npm, "eps": round(eps, 2),
-                    "netIncome": round(ni / 1e6, 1), "fcf": round(fcf / 1e6, 1),
-                    "roe": round(max(-20, npm * 1.1), 1), "roa": round(max(-15, npm * 0.65), 1),
-                    "debtRatio": 42.0, "currentRatio": 195, "quickRatio": 140, "cccDays": 65,
-                })
-                yr = qk[:4]
-                year_eps[yr] = year_eps.get(yr, 0.0) + eps
+        for row in fm_cf.get("data", []):
+            m = re.match(r"^(\d{4})-(\d{2})", str(row.get("date", "")))
+            if not m:
+                continue
+            yy, mm = int(m.group(1)), int(m.group(2))
+            qq = math.ceil(mm / 3)
+            if not is_quarter_available(today, yy, qq):
+                continue
+            cf_map.setdefault(f"{yy}Q{qq}", {})[row["type"]] = float(row["value"])
 
-            annual = []
-            for yr in sorted(year_eps.keys()):
-                esum = round(year_eps[yr], 2)
-                yld = round(u["yield"], 1)
-                div_est = round(u["close"] * (yld / 100.0), 2) if yld > 0 else 0.0
-                payout = min(100, round((div_est / esum) * 100)) if esum > 0 and div_est > 0 else 0
-                annual.append({"year": yr, "eps": esum, "dividend": div_est, "payoutRatio": payout, "yieldPct": yld, "retainedRoe": 15.0})
+        q_keys = sorted(q_map.keys())[-12:]
+        if len(q_keys) < 4:
+            return None
 
-            real_stocks.append({
-                "id": sid, "name": u["name"], "market": u["market"], "industry": u["industry"],
-                "archetypeTag": "高成長真實候選" if u["yoy"] >= 40 else ("月增轉強真實股" if u["mom"] >= 10 else "台股真實追蹤"),
-                "note": f"真實公開資料（最新月營收 {u['ym']} 年增 {u['yoy']}%、月增 {u['mom']}%；最新收盤 {u['close']} 元，日成交值 {round(u['tradeValM']/100, 2)} 億）",
-                "latestClose": u["close"], "avgTurnoverM": u["tradeValM"],
-                "officialPe": u["pe"], "officialYield": u["yield"], "officialPb": u["pb"],
-                "dadScore": 80,
-                "wf19_pE": round(min(0.95, max(0.15, u["yoy"] / 120.0 + 0.35)), 2),
-                "wf19_rank1": round(min(0.45, max(0.01, u["yoy"] / 300.0)), 2),
-                "revNote": u["remark"],
-                "monthly": monthly, "quarterly": quarterly, "annual": annual,
+        quarterly = []
+        year_eps = {}
+        for qk in q_keys:
+            fs = q_map[qk]
+            cf = cf_map.get(qk, {})
+            rev_q = fs.get("Revenue", 0.0)
+            gp = fs.get("GrossProfit", 0.0)
+            op = fs.get("OperatingIncome", 0.0)
+            ni = fs.get("IncomeAfterTaxes", fs.get("TotalConsolidatedProfitForThePeriod", 0.0))
+            eps = fs.get("EPS", 0.0)
+            fcf = cf.get("CashFlowsFromOperatingActivities", 0.0) + cf.get("PropertyAndPlantAndEquipment", 0.0)
+            gpm = round((gp / rev_q) * 100, 1) if rev_q > 0 else 0.0
+            opm = round((op / rev_q) * 100, 1) if rev_q > 0 else 0.0
+            npm = round((ni / rev_q) * 100, 1) if rev_q > 0 else 0.0
+            quarterly.append({
+                "quarter": qk, "gpm": gpm, "opm": opm, "npm": npm, "eps": round(eps, 2),
+                "netIncome": round(ni / 1e6, 1), "fcf": round(fcf / 1e6, 1),
+                "roe": round(max(-20, npm * 1.1), 1), "roa": round(max(-15, npm * 0.65), 1),
+                "debtRatio": 42.0, "currentRatio": 195, "quickRatio": 140, "cccDays": 65,
             })
-        except Exception as exc:
-            print(f"  -> Skipped {sid}: {exc}")
+            yr = qk[:4]
+            year_eps[yr] = year_eps.get(yr, 0.0) + eps
+
+        annual = []
+        for yr in sorted(year_eps.keys()):
+            esum = round(year_eps[yr], 2)
+            yld = round(u["yield"], 1)
+            div_est = round(u["close"] * (yld / 100.0), 2) if yld > 0 else 0.0
+            payout = min(100, round((div_est / esum) * 100)) if esum > 0 and div_est > 0 else 0
+            annual.append({"year": yr, "eps": esum, "dividend": div_est, "payoutRatio": payout, "yieldPct": yld, "retainedRoe": 15.0})
+
+        return {
+            "id": sid, "name": u["name"], "market": u["market"], "industry": u["industry"],
+            "archetypeTag": "高成長真實候選" if u["yoy"] >= 40 else ("月增轉強真實股" if u["mom"] >= 10 else "台股真實追蹤"),
+            "note": f"真實公開資料（最新月營收 {u['ym']} 年增 {u['yoy']}%、月增 {u['mom']}%；最新收盤 {u['close']} 元，日成交值 {round(u['tradeValM']/100, 2)} 億）",
+            "latestClose": u["close"], "avgTurnoverM": u["tradeValM"],
+            "officialPe": u["pe"], "officialYield": u["yield"], "officialPb": u["pb"],
+            "dadScore": 80,
+            "wf19_pE": round(min(0.95, max(0.15, u["yoy"] / 120.0 + 0.35)), 2),
+            "wf19_rank1": round(min(0.45, max(0.01, u["yoy"] / 300.0)), 2),
+            "revNote": u["remark"],
+            "monthly": monthly, "quarterly": quarterly, "annual": annual,
+        }
+
+    order_map = {u["id"]: idx for idx, u in enumerate(selected)}
+    real_stocks = []
+    done_cnt = 0
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {pool.submit(fetch_one, u): u for u in selected}
+        for fut in as_completed(futures):
+            u = futures[fut]
+            done_cnt += 1
+            if done_cnt % 20 == 0 or done_cnt == len(selected):
+                print(f"  -> Progress: {done_cnt}/{len(selected)} (ok={len(real_stocks)})")
+            try:
+                item = fut.result()
+                if item:
+                    real_stocks.append(item)
+            except Exception as exc:
+                print(f"  -> Skipped {u['id']}: {exc}")
+    real_stocks.sort(key=lambda x: order_map.get(x["id"], 9999))
 
     payload = {
         "meta": {
