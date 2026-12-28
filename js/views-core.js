@@ -93,6 +93,17 @@ export function renderScreenerView(container, state, actions) {
   filtered.sort(sortFns[filters.sortBy] || sortFns.huodaScore);
 
   const highScoreCount = filtered.filter(s => s.metrics.huodaScore >= 85).length;
+  const pageSize = 60;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const curPage = Math.min(Math.max(1, filters.page || 1), totalPages);
+  const pageSlice = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
+  const meta = state.dataMeta || {};
+  const backfillNote = meta.isIncrementalFullMarket
+    ? (meta.remainingToBackfill > 0
+      ? `全市場增量建庫 ${meta.backfillPct ?? 0}%（待補 ${meta.remainingToBackfill} 檔，雲端每小時自動續抓）`
+      : `全市場 ${meta.universeTotal} 檔已完成增量建庫`)
+    : `三範本：S穩定 ${countS} · L長強 ${countL} · T短強 ${countT}`;
+
   const holdingAlertCount = portfolio.filter(h => {
     const st = stocks.find(x => x.id === h.id);
     return st && st.metrics.sellAlerts.some(a => a.severity === 'hard');
@@ -103,7 +114,7 @@ export function renderScreenerView(container, state, actions) {
       <div class="kpi-card">
         <div class="kpi-label">第 1 輪篩選後候選家數</div>
         <div class="kpi-value num-cyan">${filtered.length} <span style="font-size:13px;color:var(--text-muted);font-weight:500;">/ ${countAll} 檔</span></div>
-        <div class="kpi-sub">三範本：S穩定 ${countS} · L長強 ${countL} · T短強 ${countT}</div>
+        <div class="kpi-sub">${backfillNote}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">85分以上高把握優選</div>
@@ -192,9 +203,9 @@ export function renderScreenerView(container, state, actions) {
           </tr>
         </thead>
         <tbody>
-          ${filtered.length === 0 ? `
+          ${pageSlice.length === 0 ? `
             <tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-secondary);">沒有符合目前篩選條件的標的，可放寬滑桿或切換至「全市場候選」。</td></tr>
-          ` : filtered.map(s => {
+          ` : pageSlice.map(s => {
             const m = s.metrics;
             const scCls = m.huodaScore >= 85 ? 'score-hi' : m.huodaScore >= 65 ? 'score-mid' : 'score-lo';
             const inPairwise = pairwisePool.has(s.id);
@@ -267,6 +278,16 @@ export function renderScreenerView(container, state, actions) {
         </tbody>
       </table>
     </div>
+    ${totalPages > 1 ? `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap;">
+        <span class="muted">顯示第 ${(curPage - 1) * pageSize + 1}–${Math.min(curPage * pageSize, filtered.length)} 筆，共 ${filtered.length} 檔（每頁 ${pageSize} 筆，支援全市場 ~1,950 檔流暢瀏覽）</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-sm" id="btn-page-prev" ${curPage <= 1 ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>◀ 上一頁</button>
+          <span class="mono" style="font-size:12.5px;font-weight:700;">第 ${curPage} / ${totalPages} 頁</span>
+          <button class="btn btn-sm" id="btn-page-next" ${curPage >= totalPages ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>下一頁 ▶</button>
+        </div>
+      </div>
+    ` : ''}
   `;
 
   // 綁定事件
@@ -306,6 +327,18 @@ export function renderScreenerView(container, state, actions) {
   });
   container.querySelectorAll('[data-toggle-watch]').forEach(btn => {
     btn.addEventListener('click', () => actions.toggleWatch(btn.dataset.toggleWatch));
+  });
+  container.querySelector('#btn-page-prev')?.addEventListener('click', () => {
+    if (curPage > 1) {
+      actions.updateFilter({ page: curPage - 1 });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+  container.querySelector('#btn-page-next')?.addEventListener('click', () => {
+    if (curPage < totalPages) {
+      actions.updateFilter({ page: curPage + 1 });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   });
 }
 

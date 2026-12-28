@@ -4,12 +4,13 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # 每個工作日 21:00 台灣時間 (UTC 13:00) 自動抓取最新台股真實資料並重新部署
-    - cron: "0 13 * * 1-5"
+    # 每小時第 15 分鐘自動執行增量補齊（每次補 ~170 檔，約 11 小時自動建完全市場 ~1,950 檔！）
+    # 全市場建庫完成後，平日台灣時間 21:00（UTC 13:15）自動 15 秒更新全市場，其餘時段自動略過不耗資源
+    - cron: "15 * * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -32,17 +33,41 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch latest real Taiwan stock market data
+      - name: Run incremental full-market Taiwan stock update
         env:
-          MAX_STOCKS: "160"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          FORCE_RUN: ${{ github.event_name != 'schedule' && '1' || '0' }}
         run: python3 scripts/fetch_real_data.py
 
+      - name: Check if deployment is needed
+        id: check
+        run: |
+          if [ -f data/.no_change ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            rm -f data/.no_change
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Persist incremental history cache back to repository
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/history_cache.json.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): incremental full-market cache update [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
       - name: Upload static site artifact
+        if: steps.check.outputs.skip == 'false'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "."
 
       - name: Deploy to GitHub Pages
+        if: steps.check.outputs.skip == 'false'
         id: deployment
         uses: actions/deploy-pages@v4

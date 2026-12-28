@@ -643,7 +643,21 @@ export function renderRulesView(container, state, actions) {
         </div>
       </div>
       <div style="font-size:12px;color:var(--text-secondary);">
-        本機更新真實資料：雙擊專案內的 <code>更新真實台股資料.bat</code>，即會自動抓取最新證交所／櫃買 OpenAPI（全市場約 1,950 檔）、FinMind 48 個月營收與 12 季三表、Yahoo 加權指數月線 MACD，更新 <code>data/real_market_data.json</code> 後點上方「重新載入真實台股資料」即可。
+        ${state.dataMeta?.isIncrementalFullMarket ? `
+          <div style="margin-bottom:10px;padding:10px 12px;border-radius:8px;background:var(--bg-canvas);border:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+              <strong>全市場增量歷史建庫進度：${state.dataMeta.backfillPct ?? 0}%</strong>
+              <span class="mono">已建庫 ${state.dataMeta.deepStockCount} 檔 · 略過未滿2年上市 ${state.dataMeta.skippedShortHistory ?? 0} 檔 · 待補 ${state.dataMeta.remainingToBackfill ?? 0} 檔 / 全市場 ${state.dataMeta.universeTotal} 檔</span>
+            </div>
+            <div class="gauge-bar-track">
+              <div class="gauge-bar-fill" style="width:${Math.min(100, state.dataMeta.backfillPct ?? 0)}%;background:var(--accent);"></div>
+            </div>
+            <div style="margin-top:6px;font-size:11.5px;color:var(--text-muted);">
+              雲端 GitHub Actions 每小時自動補齊下一批（約 170 檔/小時，不撞 FinMind 限速），100% 建庫完成後轉為每個工作日 21:00 自動增量更新（約 15 秒）。
+            </div>
+          </div>
+        ` : ''}
+        本機更新真實資料：雙擊專案內的 <code>更新真實台股資料.bat</code>，即會自動抓取最新證交所／櫃買 OpenAPI、FinMind 與 Yahoo 加權指數月線 MACD，更新 <code>data/real_market_data.json</code> 後點上方「重新載入真實台股資料」即可。
       </div>
     </div>
   `;

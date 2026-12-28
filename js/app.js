@@ -71,6 +71,7 @@ const state = {
     onlyLiquid: false,
     excludeTripleRed: false,
     onlyPeBelowGrowth: false,
+    page: 1,
   },
   switchDraft: {
     sellId: null,
@@ -134,7 +135,8 @@ const actions = {
     window.scrollTo({ top: 0, behavior: 'instant' });
   },
   updateFilter(patch) {
-    state.filters = { ...state.filters, ...patch };
+    const resetPage = !('page' in patch);
+    state.filters = { ...state.filters, ...patch, ...(resetPage ? { page: 1 } : {}) };
     render();
   },
   toggleWatch(id) {
